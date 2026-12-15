@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>我的世界-10.9</title>
+<link rel="stylesheet" href="/styles/base.css">
+<link rel="stylesheet" href="/styles/settings.css">
+<link rel="stylesheet" href="/styles/mod-permission.css">
+<link rel="stylesheet" href="/styles/cloud-scan.css">
+<link rel="stylesheet" href="/styles/map.css">
+<link rel="stylesheet" href="/styles/handheld.css">
+<link rel="stylesheet" href="/styles/texture-pack.css">
+<link rel="stylesheet" href="/styles/mobile.css">
+<link rel="stylesheet" href="/styles/mc-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.3.5/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+</head>
+<body>
+    <!-- 启动界面 -->
+    <div id="pixel-start-screen">
+        <div id="pixel-start-bg"></div>
+        <button id="pixel-settings-btn" title="设置 (K键)">⚙<span class="ps-label">设置</span></button>
+        <div class="pixel-title">
+            <h1>◈ 我的世界 ◈<span class="pixel-cursor"></span></h1>
+            <div class="pixel-sub">★ MINECRAFT ★</div>
+        </div>
+        <button id="pixel-start-btn" class="pixel-btn">⚡ 开始游戏 ⚡</button>
+        <div class="pixel-hint" id="pixel-main-hint">点击启动 | 挖三填一，火把能驱散黑暗</div>
+    </div>
+    <!-- 9.0 主界面设置面板 -->
+    <div id="main-settings-overlay">
+        <div id="main-settings-panel">
+            <div id="main-settings-header">
+                <span id="main-settings-title">⚙ 设 置</span>
+                <button id="main-settings-close">✕</button>
+            </div>
+            <div id="main-settings-body"></div>
+        </div>
+    </div>
+    <!-- Loading Screen -->
+    <div id="loading-screen">
+        <div id="loading-title">◈ 我的世界 ◈</div>
+        <div id="loading-subtitle">正在载入世界...</div>
+        <div id="loading-bar-container">
+            <div id="loading-bar-fill"></div>
+        </div>
+        <div id="loading-percent">0%</div>
+        <div id="loading-hint"></div>
+    </div>
+    <div id="startup-checks"></div>
+    <!-- 血条 -->
+    <div id="health-bar"></div>
+    <!-- 饱食度条 -->
+    <div id="hunger-bar"></div>
+    <!-- 8.0: 经验显示 -->
+    <div id="xp-display"></div>
+    <!-- 底部工具栏 -->
+    <div id="new-hotbar"></div>
+    <!-- 信息显示 -->
+    <div id="info-text"></div>
+    <!-- 聊天框 -->
+    <div id="chat-box">
+        <div id="chat-messages"></div>
+        <div id="chat-input-wrap">
+            <input id="chat-input" type="text" placeholder="输入消息或 /指令..." maxlength="200" autocomplete="off">
+            <button id="chat-send-btn">发送</button>
+        </div>
+    </div>
+    <button id="chat-toggle-btn" title="聊天 (T键)">💬</button>
+    <!-- 指令帮助面板 -->
+    <div id="command-help-panel">
+        <button class="close-btn" id="command-help-close-btn">✕</button>
+        <h3>📋 全部指令列表</h3>
+        <div id="command-help-content"></div>
+    </div>
+    <!-- 延迟显示 -->
+    <div id="latency-display" style="position:fixed;top:8px;right:8px;background:rgba(0,0,0,0.6);color:#0f0;font:bold 12px monospace;padding:4px 8px;border-radius:4px;z-index:100;display:none;">-- ms</div>
+    <!-- 设置面板 -->
+    <div id="settings-panel">
+        <div id="settings-header">
+            <span class="settings-title">⚙️ 设置</span>
+            <button id="settings-close">✕</button>
+        </div>
+        <div id="settings-content"></div>
+    </div>
+    <!-- 完整背包 -->
+    <div id="full-inventory-overlay">
+        <div id="full-inventory-modal">
+            <div id="full-inv-header">
+                <span class="inv-title">🎒 背包 <span class="badge">点击物品选中，再点目标位置</span></span>
+                <button id="full-inv-close">✕</button>
+            </div>
+            <div id="full-inv-body">
+                <div class="inv-label">📦 全部物品</div>
+                <div class="inv-grid" id="full-inv-grid"></div>
+                <div class="inv-divider"></div>
+                <div class="inv-label">⚡ 快捷栏（装备）</div>
+                <div class="inv-grid" id="full-hotbar-grid"></div>
+            </div>
+        </div>
+    </div>
+    <!-- 箱子UI -->
+    <div id="chest-ui-overlay">
+        <div id="chest-ui-modal">
+            <div id="chest-ui-header">
+                <span class="chest-title">📦 箱子 <span class="sub">点击物品移动</span></span>
+                <button id="chest-ui-close">✕</button>
+            </div>
+            <div id="chest-ui-body">
+                <div class="chest-column">
+                    <div class="col-label">🎒 你的背包</div>
+                    <div class="inv-grid" id="chest-player-grid"></div>
+                </div>
+                <div class="chest-column">
+                    <div class="col-label">📦 箱子内容</div>
+                    <div class="inv-grid" id="chest-inventory-grid"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <button id="open-chest-btn"><span class="chest-icon">📦</span> 开启箱子</button>
+    <!-- 其他UI -->
+    <div id="fps-counter">FPS --</div>
+    <div id="memory-display">-- MB</div>
+    <div id="weather-time-display"><span class="weather-icon">☀️</span><span class="time-text">12:00</span></div>
+    <div id="online-status">🟢 已连接</div>
+    <div id="crosshair"><div></div></div>
+    <!-- 6.3: 方块破坏进度条 -->
+    <div id="break-progress" style="display:none;position:fixed;top:calc(50% + 30px);left:50%;transform:translateX(-50%);width:60px;height:4px;background:rgba(0,0,0,0.5);border-radius:2px;z-index:100;pointer-events:none;">
+        <div id="break-progress-fill" style="width:0%;height:100%;background:linear-gradient(90deg,#8f8,#4f4);border-radius:2px;transition:width 0.05s linear;"></div>
+    </div>
+    <!-- 右上角按钮 -->
+    <div id="top-right-buttons">
+        <button id="cloud-storage-btn" title="云端仓库 (C键)" style="width:40px;height:40px;border-radius:10px;border:2px solid rgba(100,200,255,0.6);background:rgba(30,100,180,0.5);cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px);transition:all 0.2s;box-shadow:0 2px 10px rgba(0,0,0,0.5);color:#8cf;font-weight:bold;font-size:18px;">☁</button>
+        <button id="mods-btn" title="模组管理 (G键)">🧩</button>
+        <!-- 9.6: 材质包按钮已移至设置中 -->
+        <button id="save-menu-btn" title="存档管理 (O键)"><span></span><span></span><span></span></button>
+        <button id="armor-btn" title="装备栏 (V键)" style="width:40px;height:40px;border-radius:10px;border:2px solid rgba(200,160,80,0.6);background:rgba(80,50,20,0.5);cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px);transition:all 0.2s;box-shadow:0 2px 10px rgba(0,0,0,0.5);color:#fc8;font-weight:bold;font-size:18px;">🛡</button>
+    </div>
+    <!-- 指令额度显示 - 6.7: 已移除，指令无限制 -->
+    <div id="command-quota-display" style="display:none!important;">指令: 无限制</div>
+    <!-- 云端仓库 -->
+    <div id="cloud-storage-overlay">
+        <div id="cloud-storage-modal">
+            <div id="cloud-storage-header">
+                <span class="cloud-title">☁ 云端仓库 <span class="sub">256格 · 堆叠上限128 · 跨存档通用</span></span>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <button id="cloud-sort-btn" style="padding:4px 10px;border-radius:6px;border:1px solid rgba(100,200,255,0.4);background:rgba(100,200,255,0.1);color:#8cf;font-size:12px;cursor:pointer;">分类</button>
+                    <button id="cloud-storage-close">✕</button>
+                </div>
+            </div>
+            <div id="cloud-storage-body">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                    <button id="cloud-page-prev" style="padding:4px 12px;border-radius:6px;border:1px solid rgba(100,200,255,0.4);background:rgba(100,200,255,0.1);color:#8cf;font-size:14px;cursor:pointer;">◀</button>
+                    <span id="cloud-page-indicator" style="color:rgba(255,255,255,0.7);font-size:13px;">第 1/8 页</span>
+                    <button id="cloud-page-next" style="padding:4px 12px;border-radius:6px;border:1px solid rgba(100,200,255,0.4);background:rgba(100,200,255,0.1);color:#8cf;font-size:14px;cursor:pointer;">▶</button>
+                </div>
+                <!-- 7.9: 每日额度显示 -->
+                <div id="cloud-quota-info" style="text-align:center;font-size:12px;margin-bottom:6px;color:#8f8;">今日额度: 64/64 (放置无限)</div>
+                <div class="cloud-section-label">☁ 云端仓库 (所有存档共享)</div>
+                <div class="cloud-grid" id="cloud-storage-grid"></div>
+                <div class="cloud-section-label" style="margin-top:8px;">🎒 当前背包</div>
+                <div class="inv-grid" id="cloud-player-inventory"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 存档管理 -->
+    <div id="save-modal-overlay">
+        <div id="save-modal">
+            <div id="save-modal-header">
+                <button id="btn-exit-game" style="background:linear-gradient(135deg,#e74c3c,#c0392b);border:none;color:#fff;padding:6px 14px;border-radius:6px;font-size:13px;cursor:pointer;margin-right:8px;">🚪 退出</button>
+                <span class="modal-title">💾 存档管理</span>
+                <div class="modal-extra-btns">
+                    <button id="btn-server-test" style="background:linear-gradient(135deg,#4a9eff,#2a5a8a);">🖥️ 服务器</button>
+                    <button id="save-modal-close">✕</button>
+                </div>
+            </div>
+            <div id="save-modal-body">
+                <div style="display:flex;gap:8px;margin-bottom:8px;">
+                    <button class="btn-upload-save" id="btn-export-save" style="flex:1;background:linear-gradient(135deg,#4caf50,#2e7d32);">📥 导出存档</button>
+                    <button class="btn-upload-save" id="btn-import-save" style="flex:1;background:linear-gradient(135deg,#ff9800,#e65100);">📤 导入存档</button>
+                </div>
+                <button class="btn-upload-save" id="btn-upload-save">📤 上传存档（保存当前进度）</button>
+                <button class="btn-join-online" id="btn-join-online">🌐 加入联机（输入6位验证码）</button>
+                <button class="btn-create-online" id="btn-create-online">✨ 创建联机房间（房主）</button>
+                <div id="save-form-area">
+                    <input type="text" id="input-world-name" placeholder="世界名称（留空自动生成）" maxlength="30" />
+                    <div class="form-error" id="form-error"></div>
+                    <div class="form-btns">
+                        <button class="btn-confirm-save" id="btn-confirm-save">✅ 确认保存</button>
+                        <button class="btn-cancel-save" id="btn-cancel-save">取消</button>
+                    </div>
+                </div>
+                <div class="modal-status-msg" id="modal-status-msg"></div>
+                <div class="save-list-section-title">
+                    <span>📂 已有存档</span>
+                    <span class="save-current-badge" id="current-save-badge">未使用</span>
+                </div>
+                <div id="save-list-container"><div class="no-saves-msg">暂无存档记录</div></div>
+            </div>
+        </div>
+    </div>
+    <!-- 7.3: 装备栏 -->
+    <div id="armor-overlay" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.7);z-index:10001;align-items:center;justify-content:center;">
+        <div style="background:rgba(30,20,10,0.95);border:2px solid rgba(200,160,80,0.6);border-radius:16px;padding:20px;min-width:320px;max-width:400px;backdrop-filter:blur(10px);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+                <span style="color:#fc8;font-size:18px;font-weight:bold;">🛡 装备栏</span>
+                <button id="armor-close" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;">✕</button>
+            </div>
+            <div id="armor-slots" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div class="armor-slot" data-slot="helmet" style="background:rgba(255,255,255,0.05);border:1px solid rgba(200,160,80,0.3);border-radius:8px;padding:12px;text-align:center;cursor:pointer;">
+                    <div style="font-size:24px;margin-bottom:4px;">🪖</div>
+                    <div style="font-size:11px;color:#aaa;">头盔</div>
+                    <div class="armor-item-name" style="font-size:12px;color:#fc8;margin-top:4px;">空</div>
+                    <div class="armor-durability" style="font-size:10px;color:#888;margin-top:2px;"></div>
+                </div>
+                <div class="armor-slot" data-slot="chestplate" style="background:rgba(255,255,255,0.05);border:1px solid rgba(200,160,80,0.3);border-radius:8px;padding:12px;text-align:center;cursor:pointer;">
+                    <div style="font-size:24px;margin-bottom:4px;">🦺</div>
+                    <div style="font-size:11px;color:#aaa;">胸甲</div>
+                    <div class="armor-item-name" style="font-size:12px;color:#fc8;margin-top:4px;">空</div>
+                    <div class="armor-durability" style="font-size:10px;color:#888;margin-top:2px;"></div>
+                </div>
+                <div class="armor-slot" data-slot="leggings" style="background:rgba(255,255,255,0.05);border:1px solid rgba(200,160,80,0.3);border-radius:8px;padding:12px;text-align:center;cursor:pointer;">
+                    <div style="font-size:24px;margin-bottom:4px;">👖</div>
+                    <div style="font-size:11px;color:#aaa;">护腿</div>
+                    <div class="armor-item-name" style="font-size:12px;color:#fc8;margin-top:4px;">空</div>
+                    <div class="armor-durability" style="font-size:10px;color:#888;margin-top:2px;"></div>
+                </div>
+                <div class="armor-slot" data-slot="boots" style="background:rgba(255,255,255,0.05);border:1px solid rgba(200,160,80,0.3);border-radius:8px;padding:12px;text-align:center;cursor:pointer;">
+                    <div style="font-size:24px;margin-bottom:4px;">👢</div>
+                    <div style="font-size:11px;color:#aaa;">靴子</div>
+                    <div class="armor-item-name" style="font-size:12px;color:#fc8;margin-top:4px;">空</div>
+                    <div class="armor-durability" style="font-size:10px;color:#888;margin-top:2px;"></div>
+                </div>
+            </div>
+            <div id="armor-total-defense" style="margin-top:12px;padding:8px;background:rgba(200,160,80,0.1);border-radius:8px;text-align:center;color:#fc8;font-size:13px;">总防护值: 0</div>
+        </div>
+    </div>
+    <!-- 7.3: 暂停菜单 -->
+    <div id="pause-overlay" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);z-index:10002;align-items:center;justify-content:center;flex-direction:column;">
+        <div style="text-align:center;">
+            <div style="font-size:36px;color:#fff;margin-bottom:30px;font-weight:bold;">游戏暂停</div>
+            <div style="display:flex;flex-direction:column;gap:12px;min-width:250px;">
+                <button id="pause-resume-btn" style="padding:14px 24px;background:linear-gradient(135deg,#4caf50,#2e7d32);color:#fff;border:none;border-radius:10px;font-size:16px;cursor:pointer;font-weight:bold;">▶ 继续游戏</button>
+                <button id="pause-account-btn" style="padding:14px 24px;background:linear-gradient(135deg,#795548,#4e342e);color:#fff;border:none;border-radius:10px;font-size:16px;cursor:pointer;font-weight:bold;">👤 登录账户</button>
+                <button id="pause-achievement-btn" title="成就 (N键)" style="padding:14px 24px;background:linear-gradient(135deg,#ff9800,#e65100);color:#fff;border:none;border-radius:10px;font-size:16px;cursor:pointer;font-weight:bold;">🏆 查看成就 <span class="mc-key-hint">N</span></button>
+                <button id="pause-save-btn" style="padding:14px 24px;background:linear-gradient(135deg,#2196f3,#1565c0);color:#fff;border:none;border-radius:10px;font-size:16px;cursor:pointer;font-weight:bold;">💾 保存存档</button>
+                <button id="pause-quit-btn" style="padding:14px 24px;background:linear-gradient(135deg,#f44336,#c62828);color:#fff;border:none;border-radius:10px;font-size:16px;cursor:pointer;font-weight:bold;">🚪 退出世界</button>
+            </div>
+        </div>
+    </div>
+    <!-- 7.3: 成就界面 -->
+    <div id="achievement-overlay" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);z-index:10003;align-items:center;justify-content:center;">
+        <div style="background:rgba(30,20,10,0.95);border:2px solid rgba(255,200,50,0.6);border-radius:16px;padding:20px;min-width:350px;max-width:500px;max-height:80vh;overflow-y:auto;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+                <span style="color:#fc8;font-size:20px;font-weight:bold;">🏆 成就</span>
+                <button id="achievement-close" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;">✕</button>
+            </div>
+            <div id="achievement-list"></div>
+        </div>
+    </div>
+    <!-- 7.3: 存档命名弹窗 -->
+    <div id="save-name-overlay" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.7);z-index:10004;align-items:center;justify-content:center;">
+        <div style="background:rgba(30,20,10,0.95);border:2px solid rgba(100,200,255,0.6);border-radius:16px;padding:20px;min-width:300px;">
+            <div style="color:#8cf;font-size:18px;font-weight:bold;margin-bottom:16px;">💾 保存存档</div>
+            <input id="save-name-input" type="text" placeholder="输入存档名称..." style="width:100%;padding:10px;border-radius:8px;border:1px solid rgba(100,200,255,0.4);background:rgba(0,0,0,0.3);color:#fff;font-size:14px;margin-bottom:12px;" />
+            <div style="display:flex;gap:10px;">
+                <button id="save-name-confirm" style="flex:1;padding:10px;background:linear-gradient(135deg,#4caf50,#2e7d32);color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:bold;">确认保存</button>
+                <button id="save-name-cancel" style="flex:1;padding:10px;background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);border-radius:8px;cursor:pointer;">取消</button>
+            </div>
+        </div>
+    </div>
+    <!-- 联机 -->
+    <div id="online-overlay">
+        <div id="online-modal">
+            <div id="online-modal-header"><span class="online-title">🌐 联机大厅</span><button id="online-modal-close">✕</button></div>
+            <div id="online-modal-body"></div>
+        </div>
+    </div>
+    <!-- 模组管理 -->
+    <div id="mod-manager-overlay" style="z-index:10010;">
+        <div id="mod-manager-modal">
+            <div id="mod-manager-header"><span class="mod-title">🧩 模组管理 <span class="badge">导入 · 启用 · 卸下</span></span><button id="mod-manager-close">✕</button></div>
+            <div id="mod-manager-body">
+                <div class="mod-import-area">
+                    <span class="import-label">📥 导入模组包 (.mod)</span>
+                    <button class="import-btn" id="mod-import-btn">选择文件</button>
+                    <span class="import-status" id="mod-import-status">就绪</span>
+                    <input type="file" id="mod-file-input" multiple accept=".mod" style="display:none;" />
+                </div>
+                <div class="mod-list-header"><span>已安装模组</span><span class="mod-count" id="mod-count">0 个</span></div>
+                <div id="mod-list-container"><div class="no-mods-msg">暂无模组，点击「选择文件」导入一个JS模组包</div></div>
+            </div>
+        </div>
+    </div>
+    <!-- 9.6: 材质包管理已移至设置中触发 -->
+    <div id="mod-toast" class="mod-toast"></div>
+    <!-- 摇杆 & 按钮 -->
+    <div id="joystick-container">
+        <div id="joystick-base"></div>
+        <div id="joystick-thumb"></div>
+    </div>
+    <div id="right-buttons">
+        <button class="action-btn attack-btn" id="btn-attack">⚔️</button>
+        <button class="action-btn interact-btn" id="btn-interact">✋</button>
+        <button class="action-btn jump-btn" id="btn-jump">▲</button>
+    </div>
+    <!-- 死亡动画 -->
+    <div id="death-animation-overlay">
+        <div class="death-text">💀 你死了...</div>
+    </div>
+
+    <!-- ====== 9.4: 地图UI（左上角按钮切换） ====== -->
+    <button id="map-toggle-btn" title="小地图 (M键)" style="position:fixed;left:8px;top:86px;width:36px;height:36px;border-radius:8px;border:2px solid rgba(100,200,255,0.5);background:rgba(30,80,140,0.6);color:#8cf;font-size:16px;cursor:pointer;z-index:60;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px);">🗺</button>
+    <div id="map-overlay" style="display:none;position:fixed;left:8px;top:128px;width:220px;height:220px;background:rgba(10,15,25,0.92);border:2px solid rgba(100,200,255,0.4);border-radius:12px;z-index:59;backdrop-filter:blur(8px);overflow:hidden;">
+        <div class="map-header">
+            <span class="map-title">🗺️ 地图 <span id="map-dimension-label" style="font-size:9px;color:#aaa;margin-left:4px;">主世界</span></span>
+            <button class="map-close" id="map-reset-btn" style="font-size:10px;margin-right:4px;" title="回到玩家位置">⌖</button>
+            <button class="map-close" id="map-close-btn">✕</button>
+        </div>
+        <div class="map-canvas-wrap">
+            <canvas id="map-canvas"></canvas>
+            <div class="map-player-marker" id="map-player-marker"></div>
+        </div>
+    </div>
+    <div id="map-toast" class="map-toast"></div>
+
+    <!-- 服务器测试 -->
+    <div id="server-test-overlay" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);z-index:10001;justify-content:center;align-items:center;">
+        <div style="background:linear-gradient(135deg,#1a2a3a,#0a1a2a);border-radius:16px;padding:24px;max-width:500px;width:90%;max-height:80vh;overflow-y:auto;color:#fff;font-family:Arial,sans-serif;border:2px solid #4a9eff;position:relative;">
+            <button id="server-test-close" style="position:absolute;top:12px;right:12px;background:none;border:none;color:#888;font-size:20px;cursor:pointer;">✕</button>
+            <div style="font-size:18px;font-weight:bold;margin-bottom:16px;color:#4a9eff;">🖥️ 服务器(测试)</div>
+            <div id="server-test-content">
+                <div style="text-align:center;margin-bottom:16px;">
+                    <button id="btn-create-server" style="width:100%;padding:12px;background:#2a8a5a;color:#fff;border:none;border-radius:8px;font-size:14px;cursor:pointer;margin-bottom:8px;">🏠 创建服务器</button>
+                    <button id="btn-join-server" style="width:100%;padding:12px;background:#2a5a8a;color:#fff;border:none;border-radius:8px;font-size:14px;cursor:pointer;margin-bottom:8px;">🔗 加入公开服务器</button>
+                    <button id="btn-join-server-ip" style="width:100%;padding:12px;background:#5a2a8a;color:#fff;border:none;border-radius:8px;font-size:14px;cursor:pointer;">🔑 通过IP加入私有服务器</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 服务器管理面板 -->
+    <div id="server-admin-overlay" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);z-index:10002;justify-content:center;align-items:center;">
+        <div style="background:linear-gradient(135deg,#1a2a3a,#0a1a2a);border-radius:16px;padding:24px;max-width:600px;width:90%;max-height:80vh;overflow-y:auto;color:#fff;font-family:Arial,sans-serif;border:2px solid #4aff4a;position:relative;">
+            <button id="server-admin-close" style="position:absolute;top:12px;right:12px;background:none;border:none;color:#888;font-size:20px;cursor:pointer;">✕</button>
+            <div style="font-size:18px;font-weight:bold;margin-bottom:16px;color:#4aff4a;">🛠️ 服务器管理</div>
+            <div id="server-admin-content"></div>
+        </div>
+    </div>
+
+    <!-- 9.4: 模组管理面板 -->
+    <div id="mod-management-overlay" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);z-index:10003;justify-content:center;align-items:center;">
+        <div style="background:linear-gradient(135deg,#1a2a3a,#0a1a2a);border-radius:16px;padding:24px;max-width:600px;width:90%;max-height:80vh;overflow-y:auto;color:#fff;font-family:Arial,sans-serif;border:2px solid #4a9eff;position:relative;">
+            <button id="mod-management-close" style="position:absolute;top:12px;right:12px;background:none;border:none;color:#888;font-size:20px;cursor:pointer;">✕</button>
+            <div style="font-size:18px;font-weight:bold;margin-bottom:16px;color:#4a9eff;">🧩 模组管理</div>
+            <div style="display:flex;gap:8px;margin-bottom:12px;">
+                <button id="mod-import-btn" style="flex:1;padding:10px;background:rgba(100,200,255,0.15);border:1px solid rgba(100,200,255,0.4);border-radius:8px;color:#8cf;font-size:13px;cursor:pointer;">📥 选择文件</button>
+                <button id="mod-cloud-btn" style="flex:1;padding:10px;background:rgba(100,200,255,0.15);border:1px solid rgba(100,200,255,0.4);border-radius:8px;color:#8cf;font-size:13px;cursor:pointer;">☁ 云端模组</button>
+            </div>
+            <input type="file" id="mod-file-input" accept=".mcmod,.zip" multiple style="display:none;">
+            <div id="mod-import-status" style="font-size:12px;color:#8f8;margin-bottom:8px;min-height:16px;"></div>
+            <div id="mod-list-container"></div>
+        </div>
+    </div>
+
+    <!-- 9.6: 材质包管理面板 -->
+    <div id="texture-pack-overlay" class="tp-overlay">
+        <div class="tp-modal">
+            <button id="texture-pack-close" class="tp-close-btn">✕</button>
+            <div class="tp-title">🎨 材质包管理</div>
+            <div class="tp-actions">
+                <button id="texture-import-btn" class="tp-action-btn">📥 选择文件</button>
+                <button id="texture-cloud-btn" class="tp-action-btn">☁ 云端材质包</button>
+            </div>
+            <input type="file" id="texture-file-input" accept=".texture" multiple style="display:none;">
+            <div id="texture-import-status" class="tp-status"></div>
+            <div id="texture-list-container"></div>
+            <div id="texture-count" class="tp-count">0 个</div>
+        </div>
+    </div>
+
+    <!-- 9.3: 图片全屏查看器 -->
+    <div id="image-viewer" style="display:none;position:fixed;inset:0;z-index:100000;background:rgba(8,8,8,0.94);align-items:center;justify-content:center;flex-direction:column;">
+        <button id="image-viewer-close" style="position:absolute;top:16px;right:16px;width:44px;height:44px;background:rgba(0,0,0,0.6);border:2px solid rgba(255,255,255,0.5);color:#fff;font-size:22px;cursor:pointer;z-index:2;border-radius:4px;">✕</button>
+        <img id="image-viewer-img" src="" alt="" style="max-width:94vw;max-height:88vh;object-fit:contain;user-select:none;-webkit-user-drag:none;"/>
+        <div style="display:flex;gap:14px;margin-top:12px;align-items:center;">
+            <button id="image-viewer-prev" style="width:42px;height:42px;background:rgba(0,0,0,0.6);border:2px solid rgba(255,255,255,0.4);color:#fff;font-size:18px;cursor:pointer;">‹</button>
+            <span id="image-viewer-index" style="color:#ddd;font-size:13px;min-width:48px;text-align:center;"></span>
+            <button id="image-viewer-next" style="width:42px;height:42px;background:rgba(0,0,0,0.6);border:2px solid rgba(255,255,255,0.4);color:#fff;font-size:18px;cursor:pointer;">›</button>
+        </div>
+    </div>
+
+    <!-- 6.3: 第一人称3D手持物品 -->
+    <div id="hand-item-container" style="position:fixed;bottom:0;right:0;width:200px;height:200px;pointer-events:none;z-index:50;">
+
+<!-- 10.9: 根目录渲染器索引，按 IndexedDB 记录同步注入 /scripts/WebGL1|WebGL2|WebGPU 中的一组文件 -->
+<script src="render.js"></script>
+
+<script defer src="/scripts/01-core.js"></script>
+<script defer src="/scripts/02-world-dim.js"></script>
+<script defer src="/scripts/03-systems.js"></script>
+<script defer src="/scripts/04-dimensions.js"></script>
+<script defer src="/scripts/05-render.js"></script>
+<script defer src="/scripts/06-entities.js"></script>
+<script defer src="/scripts/07-ui.js"></script>
+<script defer src="/scripts/08-crafting.js"></script>
+<script defer src="/scripts/09-cloud.js"></script>
+<script defer src="/scripts/10-misc.js"></script>
+<script defer src="/scripts/11-settings.js"></script>
+<script defer src="/scripts/12-imageviewer.js"></script>
+<script defer src="/scripts/13-texture.js"></script>
+<script defer src="/scripts/14-worldsync.js"></script>
+<script defer src="/scripts/15-sandbox.js"></script>
+<script defer src="/scripts/16-sandbox-rules.js"></script>
+<script defer src="/scripts/17-multiplayer-fix.js"></script>
+<script defer src="/scripts/18-mod-loaders.js"></script>
+<script defer src="/scripts/19-renderer-switch.js"></script>
+</body>
+</html>
